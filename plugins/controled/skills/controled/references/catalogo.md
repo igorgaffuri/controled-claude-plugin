@@ -1,6 +1,6 @@
 # Catálogo de ações do Controled
 
-Gerado do código da API por `pnpm plugin:catalog`; não edite à mão. São 102 ações. O id da ação é `MÉTODO /caminho`, igual ao que `search_actions` devolve.
+Gerado do código da API; não edite à mão. São 125 ações. O id da ação é `MÉTODO /caminho`, igual ao que `search_actions` devolve.
 Para o schema exato de params e body, chame `search_actions` com o id exato (ex.: `search_actions({query: "PUT /layouts/{id}", limit: 1})`).
 
 Legenda: `[escopo]`; **risco** = ação destrutiva ou privilegiada, a mesma marca `risk` do `search_actions` (confirmar antes); **Idempotency-Key** = a ação exige `idempotency_key`; **cargo N+** = pelo conector, só usuário com cargo de nível N ou mais (abaixo disso, 403 `insufficient_role`). Todo POST pede `idempotency_key` no `write_action`.
@@ -13,7 +13,7 @@ Legenda: `[escopo]`; **risco** = ação destrutiva ou privilegiada, a mesma marc
 - `GET /telas/{id}/slots` [telas:read]: Sequência de anunciantes e inserções institucionais da tela.
 - `PATCH /telas/lote` [telas:write] **risco**: Aplica os mesmos campos a até 100 telas. Valida todas as referências e regras antes de escrever. A escrita usa o rollback compensatório do painel; se o desfazer falhar, parte das alterações pode ter ficado aplicada.
 - `POST /telas` [telas:write]: Cria uma tela. O serial de ativação só é incluído para o OAuth do app Controled; a entrega é auditada.
-- `PATCH /telas/{id}` [telas:write]: Atualiza uma tela (só os campos enviados).
+- `PATCH /telas/{id}` [telas:write]: Atualiza uma tela (só os campos enviados). `frame_layout_id` define a moldura: um layout da rede com `aplicavel_em: "moldura"` em `GET /layouts`; `null` tira. A moldura não precisa de item de conteúdo. `avisos` diz se a tela não exibe layout.
 - `DELETE /telas/{id}` [telas:delete] **risco**: Exclui uma tela sem contratos de anunciante.
 - `GET /telas/{id}/status` [telas:read]: Estado ao vivo da tela, com o último screenshot.
 - `GET /telas/{id}/exibicoes` [telas:read]: Exibições recentes da tela. Janela de até 31 dias, das mais recentes, só dentro da retenção do log bruto (dias recentes). Histórico mais antigo: /relatorios.
@@ -24,6 +24,7 @@ Legenda: `[escopo]`; **risco** = ação destrutiva ou privilegiada, a mesma marc
 - `GET /telas/pareamentos/{id}` [telas:write]: Estado do último pareamento da tela (`{id}` é a tela).
 - `GET /telas/{id}/arquivos` [telas:write]: Lista os arquivos de configuração da tela.
 - `DELETE /telas/{id}/arquivos` [telas:write] **risco**: Apaga um arquivo de configuração da tela.
+- `PUT /telas/{id}/catalogos/{catalogo}` [telas:write]: Liga a tela a uma loja de um catálogo, ou desliga. Na tela ligada, a oferta da loja vence a oferta geral do mesmo produto. `{ "loja": null }` desliga. Só credencial da rede.
 
 ## Diagnósticos
 
@@ -55,21 +56,21 @@ Legenda: `[escopo]`; **risco** = ação destrutiva ou privilegiada, a mesma marc
 
 - `GET /campanhas` [campanhas:read] **cargo 30+**: Lista campanhas.
 - `GET /campanhas/{id}` [campanhas:read] **cargo 30+**: Detalha uma campanha.
-- `POST /campanhas` [campanhas:write]: Cria uma campanha. Com faixas, telas e mídias, pelas mesmas regras do editor do painel.
-- `PUT /campanhas/{id}` [campanhas:write]: Substitui uma campanha. Troca todas as faixas; o anunciante não muda.
+- `POST /campanhas` [campanhas:write]: Cria uma campanha. Com faixas, telas e mídias, pelas mesmas regras do editor do painel. Layout e widget entram como item: crie em `POST /itens-conteudo` e use o `id` em `item_midia_ids`. `avisos` diz quais telas não vão mostrar o que foi salvo.
+- `PUT /campanhas/{id}` [campanhas:write]: Substitui uma campanha. Troca todas as faixas; o anunciante não muda. Envie o `id` de cada faixa que veio do GET: é ele que mantém o horário forçado (`forced`) definido no painel, que a API não altera. `avisos` diz quais telas não vão mostrar o que foi salvo.
 - `DELETE /campanhas/{id}` [campanhas:delete] **risco**: Exclui uma campanha.
 - `POST /campanhas/{id}/duplicar` [campanhas:write]: Duplica a campanha como "<nome> (cópia)".
 - `POST /campanhas/{id}/ativar` [campanhas:write]: Ativa a campanha.
 - `POST /campanhas/{id}/pausar` [campanhas:write]: Pausa a campanha.
-- `POST /campanhas/{id}/aprovar` [campanhas:write]: Aprova a campanha (o aprovador registrado é o criador da chave).
+- `POST /campanhas/{id}/aprovar` [campanhas:write]: Aprova a campanha (o aprovador registrado é o criador da chave). Aprova a versão que você revisou: envie o `updated_at` recebido em `GET /campanhas/{id}`. Se o anunciante salvou a campanha depois disso, a resposta é 409 `stale` e nada é aprovado. O campo é obrigatório.
 - `POST /campanhas/{id}/recusar` [campanhas:write]: Recusa a campanha com a observação que o anunciante vê.
 
 ## Programação institucional
 
 - `GET /programacao-institucional` [campanhas:read] **cargo 30+**: Lista as programações institucionais da organização.
-- `POST /programacao-institucional` [campanhas:write]: Cria uma programação institucional. Usa mídias da biblioteca institucional.
+- `POST /programacao-institucional` [campanhas:write]: Cria uma programação institucional. Usa mídias da biblioteca institucional. Layout e widget entram como item da rede: crie em `POST /itens-conteudo` com `cliente_id` nulo e use o `id` em `item_midia_ids`. `avisos` diz quais telas não vão mostrar o que foi salvo.
 - `GET /programacao-institucional/{id}` [campanhas:read] **cargo 30+**: Detalha uma programação institucional. Traz faixas, telas e mídias.
-- `PUT /programacao-institucional/{id}` [campanhas:write]: Substitui a programação institucional inteira (todas as faixas).
+- `PUT /programacao-institucional/{id}` [campanhas:write]: Substitui a programação institucional inteira (todas as faixas). Envie o `id` de cada faixa que veio do GET: é ele que mantém o horário forçado (`forced`) definido no painel, que a API não altera. `avisos` diz quais telas não vão mostrar o que foi salvo.
 - `DELETE /programacao-institucional/{id}` [campanhas:delete] **risco**: Exclui uma programação institucional.
 - `POST /programacao-institucional/{id}/duplicar` [campanhas:write]: Duplica a programação como "<nome> (cópia)".
 - `POST /programacao-institucional/{id}/ativar` [campanhas:write]: Ativa a programação institucional.
@@ -82,31 +83,62 @@ Legenda: `[escopo]`; **risco** = ação destrutiva ou privilegiada, a mesma marc
 - `POST /midias` [midias:write]: Registra o arquivo enviado. O tipo é conferido pelo conteúdo (assinatura do arquivo): se não bater, o arquivo é apagado e a resposta é 422 `invalid_media_content`. Vídeo nasce `processing`.
 - `GET /midias/{id}` [midias:read] **cargo 30+**: Detalha uma mídia. Traz `transcode_status`: consulte até `ready` ou `failed`.
 - `DELETE /midias/{id}` [midias:delete] **risco**: Exclui uma mídia.
-- `POST /midias/{id}/ajuste-slot` [midias:write]: Acelera um vídeo para uma duração. Cria uma cópia do vídeo acelerada para caber em `target_seconds`. A cópia nasce `processing`.
+- `POST /midias/{id}/ajuste-slot` [midias:write]: Acelera um vídeo para uma duração. Cria uma cópia do vídeo acelerada para caber em `target_seconds`. A cópia nasce `processing`. Se o anunciante já tem a cópia deste vídeo com esta duração, devolve a que existe. Com 20 ajustes da organização na fila, 429 com `Retry-After`.
+
+## Itens de conteúdo (layout e widget na programação)
+
+- `GET /itens-conteudo` [midias:read] **cargo 30+**: Lista os itens de layout e widget da programação. Ativos e inativos. Com `layout_id`, os itens que impedem excluir aquele layout.
+- `POST /itens-conteudo` [midias:write]: Cria o item que põe um layout publicado ou um widget na programação. Sozinho o item não aparece em tela nenhuma: use o `id` dele em `item_midia_ids` ao salvar a campanha (`/campanhas`) ou a programação institucional (`/programacao-institucional`). Layout: precisa estar publicado, com `aplicavel_em:…
+- `GET /itens-conteudo/{id}` [midias:read] **cargo 30+**: Detalha um item de layout ou widget.
+- `DELETE /itens-conteudo/{id}` [midias:delete] **risco**: Exclui um item de layout ou widget e o tira das programações. O layout continua existindo; só o item é excluído.
 
 ## Layouts e fontes de notícia
 
 - `GET /layouts` [layouts:read]: Lista os layouts da organização.
-- `POST /layouts` [layouts:write]: Cria um layout vazio (o documento entra com `PUT /layouts/{id}`).
-- `GET /layouts/{id}` [layouts:read]: Detalha um layout. Traz fundo e elementos, com posições em % do canvas.
-- `PUT /layouts/{id}` [layouts:write]: Salva o documento do layout. Elementos, fundo, fonte e notícias × segundos por notícia. Re-renderiza nas telas que o usam.
+- `POST /layouts` [layouts:write]: Cria um layout vazio (o documento entra com `PUT /layouts/{id}/rascunho`). `mode: "html"` cria um layout em HTML+CSS livre com marcadores como `{{feed[0].title}}`, já com um modelo inicial válido. Leia `GET /layouts/html-referencia` antes de escrever o HTML. Sem `mode`, layout visual. Nasce sem publicar…
+- `GET /layouts/{id}` [layouts:read]: Detalha um layout. Traz `mode`, fundo e elementos, com posições em % do canvas. No modo HTML, `html` traz o documento como gravado e `elements` só as áreas.
+- `POST /layouts/{id}/pedido-publicacao` [layouts:publish] **risco** **Idempotency-Key** **cargo 30+**: Pede a publicação do rascunho; uma pessoa confirma. Nada vai ao ar por esta chamada. Grava um pedido com o rascunho lido (`edit_seq` de `GET /layouts/{id}/rascunho`) e responde 202 com `confirmar_url`: mande o link à pessoa, que abre no painel, vê onde o layout aparece e confirma ou…
+- `GET /layouts/{id}/rascunho` [layouts:read]: Lê o rascunho do layout para editar. O documento a editar: o rascunho quando há um (`rascunho: true`), senão a versão publicada, com o `edit_seq` que `PUT /layouts/{id}/rascunho` espera. Leia daqui, não de `GET /layouts/{id}`, que mostra só o que está no ar.
+- `PUT /layouts/{id}/rascunho` [layouts:write]: Salva o rascunho do layout. Grava o documento inteiro como rascunho; as telas continuam com a versão publicada. Publicar é com uma pessoa, no Estúdio do painel, que mostra antes onde o layout aparece. Leia com `GET /layouts/{id}/rascunho` e mande o `edit_seq`…
+- `PUT /layouts/{id}` [layouts:write]: Descontinuada: use o rascunho. Salvava e publicava na mesma chamada. Desde a publicação em duas etapas, responde 409 `publication_required` e nada é gravado: salve com `PUT /layouts/{id}/rascunho` e publique no Estúdio do painel.
 - `PATCH /layouts/{id}` [layouts:write]: Renomeia um layout.
-- `DELETE /layouts/{id}` [layouts:delete] **risco**: Exclui um layout. 409 `layout_in_use` enquanto alguma mídia de programação o aplica.
+- `DELETE /layouts/{id}` [layouts:delete] **risco**: Exclui um layout. 409 `layout_in_use` enquanto houver item de conteúdo com ele, mesmo fora da programação: exclua os itens antes (ids em `details`). 422 enquanto for moldura de alguma tela.
 - `POST /layouts/{id}/duplicar` [layouts:write]: Duplica um layout como "<nome> (cópia)".
+- `GET /layouts/html-referencia` [layouts:read]: Referência do layout HTML: marcadores, elementos, CSS, limites e exemplo. Leia antes de escrever um layout HTML. Marcadores como `{{feed[0].title}}`, `{{feed[0].image[0]}}`, `{{clock.time}}` e `{{weather.temperature}}` viram os dados reais na tela. Sem JavaScript; o `example` passa no filtro.
 - `GET /fontes-conteudo` [layouts:read]: Lista as fontes de conteúdo (feeds RSS) da organização.
+- `GET /fontes-conteudo/{id}/campos` [layouts:read]: Campos que os itens atuais de uma fonte de notícias trazem. Cada campo serve num marcador `{{feed[n]["campo"]}}` (texto) ou `{{feed[n].image["campo"]}}` (imagem) do layout HTML.
 - `POST /fontes-conteudo` [layouts:write]: Resolve uma URL de RSS em fonte de conteúdo. 201 quando cria, 200 quando a organização já tinha a mesma URL.
+
+## Catálogos de ofertas
+
+- `GET /catalogos` [catalogos:read]: Lista os catálogos de ofertas. Chave do anunciante: só os catálogos dele.
+- `GET /catalogos/{id}` [catalogos:read]: Detalha um catálogo com campos extras, setores e lojas.
+- `GET /catalogos/{id}/produtos` [catalogos:read]: Lista os produtos de um catálogo.
+- `GET /catalogos/{id}/ofertas` [catalogos:read]: Lista as ofertas vigentes com os textos prontos. Inclui as que começam nas próximas 24 h. Oferta sem produto ou sem o aviso obrigatório fica de fora, como na tela. O `id` é o que `PATCH /catalogos/{id}/ofertas/{oferta}` e `.../encerrar` recebem.
+- `GET /catalogos/{id}/atualizacoes` [catalogos:read]: Histórico de atualizações de um catálogo, mais recentes primeiro.
+- `POST /catalogos/{id}/produtos/importar` [catalogos:write] **cargo 30+**: Importa produtos (upsert por código), tudo ou nada. Até 5.000 itens e 4 MB; um item só também vale, para cadastrar, alterar ou desativar (`ativo: false`) um produto. Produto que não vier não é apagado. `?simular=1` só devolve o resumo. Com erro em qualquer linha, 422 com os primeiros 200…
+- `POST /catalogos/{id}/ofertas/importar` [catalogos:write] **cargo 30+**: Substitui a lista vigente de ofertas, tudo ou nada. Manda a lista vigente inteira: oferta que não vier deixa de valer. Até 5.000 itens e 4 MB. `?simular=1` mostra preços alterados, novas, as que deixam de valer e códigos sem produto, sem gravar. Com erro em qualquer linha, 422 com os…
+- `POST /catalogos/{id}/ofertas` [catalogos:write] **cargo 30+**: Inclui uma oferta ao lado da lista vigente. Corpo = um item da importação de ofertas. Não mexe nas outras ofertas (a importação troca a lista inteira). Recusa loja não cadastrada ou desativada, fim que não é depois do início ou já passou e outra oferta do produto na loja no período.
+- `PATCH /catalogos/{id}/ofertas/{oferta}` [catalogos:write] **cargo 30+**: Altera preço, preço "de", fim, destaque, condição ou campos extras de uma oferta. O que não vier fica como está e `null` apaga. A condição (tipo, leve, pague, desconto da 2ª unidade, quantidade mínima, preço e rótulo do clube, parcelas, valor da parcela, texto) se mescla com a gravada; combinação que o tipo não…
+- `POST /catalogos/{id}/ofertas/{oferta}/encerrar` [catalogos:write] **cargo 30+**: Encerra uma oferta agora: sai das telas e fica no histórico.
+- `PUT /catalogos/{id}/lojas/{codigo}` [catalogos:write] **cargo 30+**: Cadastra, renomeia, desativa ou reativa uma loja pelo código. A loja nunca é apagada. O código é o que a coluna `loja` das ofertas usa.
 
 ## Criador de vídeo
 
 - `GET /videos/saldo` [videos:read] **cargo 30+**: Saldo de créditos de vídeo da organização e custo de um vídeo.
 - `GET /videos/modelos` [videos:read] **cargo 30+**: Modelos de vídeo com os campos que cada um aceita. Para `livre` e `canvas`, `document_schema` traz o JSON Schema do roteiro ou do documento do canvas. O roteiro livre só aparece enquanto o super admin o mantém ligado.
 - `GET /videos/projetos` [videos:read] **cargo 30+**: Projetos de vídeo de um anunciante.
-- `POST /videos/projetos` [videos:write] **risco** **cargo 30+**: Cria um projeto de vídeo para uma tela. Valida como rascunho, com as regras do painel: a tela precisa de resolução e tempo de slot (422), e o campo inválido volta em `details` (400). Não gasta créditos; gerar é POST /videos/projetos/{id}/gerar.
+- `POST /videos/projetos` [videos:write] **cargo 30+**: Cria um projeto de vídeo para uma tela. Valida como rascunho, com as regras do painel: a tela precisa de resolução e tempo de slot (422), e o campo inválido volta em `details` (400). Não gasta créditos; gerar é POST /videos/projetos/{id}/gerar.
 - `GET /videos/projetos/{id}` [videos:read] **cargo 30+**: Detalha um projeto de vídeo, com a última geração.
-- `PUT /videos/projetos/{id}` [videos:write] **risco** **cargo 30+**: Substitui modelo, tela e campos de um projeto de vídeo.
-- `POST /videos/projetos/{id}/gerar` [videos:write] **risco** **Idempotency-Key** **cargo 30+**: Gera o vídeo do projeto, debitando créditos da organização. Responde 202 com a geração na fila; acompanhe em GET /videos/geracoes/{id}. A mesma `Idempotency-Key` devolve sempre a primeira geração, mesmo depois de pronta. Projeto que já tem geração na fila ou renderizando devolve essa geração,…
+- `PUT /videos/projetos/{id}` [videos:write] **cargo 30+**: Substitui modelo, tela e campos de um projeto de vídeo.
+- `POST /videos/projetos/{id}/gerar` [videos:write] **cargo 30+**: Antigo: gerar agora pede confirmação (responde 409). Desde a spec 055 nenhuma credencial gasta créditos sozinha. Responde sempre 409 `confirmation_required`, sem ler nem cobrar: use `POST /videos/projetos/{id}/pedido-geracao` e mande o `confirmar_url` à pessoa.
+- `POST /videos/projetos/{id}/pedido-geracao` [videos:generate] **risco** **Idempotency-Key** **cargo 30+**: Pede a geração do vídeo; uma pessoa confirma e os créditos saem aí. Nada é cobrado por esta chamada. Grava um pedido com o projeto lido (`updated_at` de `GET /videos/projetos/{id}`), o custo e a tela, e responde 202 com `confirmar_url`: a pessoa abre no painel, vê custo e saldo e confirma. Projeto,…
 - `GET /videos/geracoes/{id}` [videos:read] **cargo 30+**: Estado de uma geração de vídeo: fila, renderizando, pronta ou falha. Pronta, traz `midia_id`, o vídeo na biblioteca do anunciante (GET /midias/{id}).
-- `POST /videos/geracoes/{id}/cancelar` [videos:write] **risco** **cargo 30+**: Cancela uma geração que ainda está na fila. Geração já renderizando ou concluída responde `{ cancelled: false }`.
+- `POST /videos/geracoes/{id}/cancelar` [videos:write] **cargo 30+**: Cancela uma geração que ainda está na fila. Geração já renderizando ou concluída responde `{ cancelled: false }`.
+
+## Pedidos de confirmação
+
+- `GET /pedidos/{id}` [qualquer]: Estado de um pedido de publicação ou de geração. Pedidos que esta credencial fez (`POST /layouts/{id}/pedido-publicacao`, `POST /videos/projetos/{id}/pedido-geracao`). Exige o escopo de leitura do tipo (`layouts:read`, `videos:read`) ou o de pedir. `confirmar_url` só vem enquanto…
 
 ## Relatórios
 
@@ -136,7 +168,7 @@ Legenda: `[escopo]`; **risco** = ação destrutiva ou privilegiada, a mesma marc
 - `DELETE /equipe/{id}` [equipe:write] **risco**: Remove um administrador da organização (mesmas regras do painel).
 - `POST /equipe/{id}/reenviar-convite` [equipe:write] **risco**: Reenvia o convite pendente. Convite já aceito devolve `already_member`.
 - `POST /clientes/{id}/acesso` [equipe:write] **risco**: Cria o acesso do anunciante ao painel. Envia o convite. 201 quando cria.
-- `PATCH /clientes/{id}/acesso` [equipe:write] **risco**: Muda o e-mail de login do acesso do anunciante.
+- `PATCH /clientes/{id}/acesso` [equipe:write] **risco**: Muda o e-mail de login do acesso do anunciante. Manda um código para o novo e-mail; a pessoa cria a senha com ele. A senha, a verificação em duas etapas, as sessões, as conexões e as chaves de API atuais deixam de valer. O mesmo e-mail não muda nada.
 - `GET /clientes/{id}/membros` [equipe:read]: Lista os membros do painel do anunciante. Com cargo e estado do convite.
 - `POST /clientes/{id}/membros` [equipe:write] **risco**: Convida um membro do painel do anunciante. `cargo_id` é um cargo de anunciante. 201 quando cria o convite, 200 quando vincula uma conta existente.
 - `DELETE /clientes/{id}/membros/{membro}` [equipe:write] **risco**: Remove o membro do painel do anunciante.

@@ -10,12 +10,15 @@
   `cidade`, `estado`, `cep`, `google_maps_url`), `slots`, `tempo_slot`, `width`, `height`,
   `horario_ligar` e `horario_desligar` (`HH:MM`), `horario_semana` (7 dias
   `[{"dow": 0-6, "closed", "on", "off"}]`, 0 = domingo), `blackout` (tela preta),
-  `offline_alerts_enabled`, `timezone`, `pos_x`, `pos_y`, `fullscreen`, `always_on_top`.
+  `offline_alerts_enabled`, `timezone`, `pos_x`, `pos_y`, `fullscreen`, `always_on_top` e
+  `frame_layout_id`, a moldura (`references/layouts.md`; `null` tira). Tela com o endereço
+  incompleto no cadastro recusa qualquer mudança e diz o que falta: peça esses dados à pessoa e
+  mande no mesmo PATCH.
 - `PATCH /telas/lote` (risco): até 100 telas de uma vez. O corpo é `{"tela_refs": [...],
   "patch": {...}, "brilho": [...]}`: `patch` é obrigatório (`{}` quando só muda o brilho) e aceita
   só `slots`, `tempo_slot`, `width`, `height`, `horario_ligar`, `horario_desligar`, `pos_x`,
   `pos_y`, `fullscreen` e `always_on_top`; `brilho`, opcional, fica fora do `patch`. Os outros
-  campos (nome, endereço, `blackout`, `horario_semana`, `timezone`) só tela por tela.
+  campos (nome, endereço, moldura, `blackout`, `horario_semana`, `timezone`) só tela por tela.
 - `POST /telas` cria; `DELETE /telas/{id}` exclui tela sem contratos. Vincular o player:
   `POST /telas/pareamentos` com o código do QR que o player mostra.
 
@@ -29,7 +32,7 @@
    `POST /telas/{id}/comandos` com `command`:
    - `SCREENSHOT_CAPTURE`: tira um print agora (o link sai em `GET /comandos/{id}`).
    - `PLAYLIST_RELOAD`: recarrega a programação.
-   - `CACHE_CLEAR_AND_RESYNC`: apaga o cache e baixa as mídias de novo.
+   - `CACHE_CLEAR_AND_RESYNC`: apaga o cache e busca as mídias de novo.
    - `WINDOW_RESTART`: reinicia a janela do player.
    - `MACHINE_REBOOT`: reinicia o computador da tela; exige também o escopo `comandos:reboot`.
    Responde 202; para tela offline o comando fica `pending`, com aviso.
@@ -90,4 +93,5 @@ de uma pessoa.
 - Painel do anunciante: `POST`/`PATCH /clientes/{id}/acesso` (cria o acesso ou troca o e-mail),
   `GET`/`POST /clientes/{id}/membros`, `DELETE /clientes/{id}/membros/{membro}`,
   `POST /clientes/{id}/membros/{membro}/reenviar-convite`. Convites mandam e-mail: confirme o
-  endereço antes.
+  endereço antes. Trocar o e-mail encerra o acesso atual: a pessoa só volta a entrar com o código
+  mandado para o novo endereço.
