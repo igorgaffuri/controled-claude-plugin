@@ -21,8 +21,13 @@ de supor.
 - `list_screens`, `get_screen_status`, `list_diagnostics`: telas, estado ao vivo com screenshot,
   incidentes.
 - `search_actions`: acha qualquer outra ação. Devolve o id (`MÉTODO /caminho`), se é leitura ou
-  escrita, o escopo, se a conexão já o concede (`granted`) e os schemas de params e body.
-- `read_action` executa uma ação GET; `write_action` executa POST, PUT, PATCH e DELETE.
+  escrita, a ferramenta que a executa (`tool`), o escopo, se a conexão já o concede (`granted`) e os schemas de params e body.
+- `read_action` executa uma ação GET.
+- `write_action` executa as escritas comuns (POST, PUT, PATCH): criar, editar, pausar, ativar.
+- `risk_action` executa as ações marcadas com `risk`: exclusões, telas em lote, comandos ao player,
+  equipe e acessos, relatório agendado por e-mail, desvincular contrato e pedidos de publicação e de
+  geração. É separada para a pessoa liberar as escritas comuns e continuar confirmando estas. Uma
+  recusa a ação da outra e diz qual usar.
 
 Busque com as palavras do domínio, em português: "layout", "fonte de conteúdo RSS",
 "ajuste slot vídeo", "desvincular contrato", "agenda de brilho". Se já sabe o id (veja
@@ -73,7 +78,7 @@ Leitura não altera nada; escrita muda o que passa nas telas de clientes pagante
 1. Resolva o alvo antes: qual tela, qual anunciante, qual campanha. Nomes do pedido ("totem do
    shopping", "a farmácia") nem sempre batem com o cadastro. Leia, mostre o que encontrou e
    pergunte quando houver mais de uma opção ou nenhuma.
-2. Diga em uma ou duas frases o que vai mudar antes do `write_action`, e espere o ok quando a
+2. Diga em uma ou duas frases o que vai mudar antes de escrever, e espere o ok quando a
    ação apaga, desvincula, manda comando ao player, gasta créditos, mexe em muitas telas de uma
    vez, põe conteúdo no ar ou manda e-mail (relatório agendado, convite). Parte delas vem marcada
    com `risk` no `search_actions`; outras, como criar ou ativar campanha e programação
