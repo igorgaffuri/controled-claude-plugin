@@ -1,6 +1,6 @@
 # Catálogo de ações do Controled
 
-Gerado do código da API; não edite à mão. São 125 ações. O id da ação é `MÉTODO /caminho`, igual ao que `search_actions` devolve.
+Gerado do código da API; não edite à mão. São 130 ações. O id da ação é `MÉTODO /caminho`, igual ao que `search_actions` devolve.
 Para o schema exato de params e body, chame `search_actions` com o id exato (ex.: `search_actions({query: "PUT /layouts/{id}", limit: 1})`).
 
 Legenda: `[escopo]`; **risco** = ação destrutiva ou privilegiada, a mesma marca `risk` do `search_actions` (confirmar antes); **Idempotency-Key** = a ação exige `idempotency_key`; **cargo N+** = pelo conector, só usuário com cargo de nível N ou mais (abaixo disso, 403 `insufficient_role`). Todo POST pede `idempotency_key` no `write_action`.
@@ -13,10 +13,10 @@ Legenda: `[escopo]`; **risco** = ação destrutiva ou privilegiada, a mesma marc
 - `GET /telas/{id}/slots` [telas:read]: Sequência de anunciantes e inserções institucionais da tela.
 - `PATCH /telas/lote` [telas:write] **risco**: Aplica os mesmos campos a até 100 telas. Valida todas as referências e regras antes de escrever. A escrita usa o rollback compensatório do painel; se o desfazer falhar, parte das alterações pode ter ficado aplicada.
 - `POST /telas` [telas:write]: Cria uma tela. O serial de ativação só é incluído para o OAuth do app Controled; a entrega é auditada.
-- `PATCH /telas/{id}` [telas:write]: Atualiza uma tela (só os campos enviados). `frame_layout_id` define a moldura: um layout da rede com `aplicavel_em: "moldura"` em `GET /layouts`; `null` tira. A moldura não precisa de item de conteúdo. `avisos` diz se a tela não exibe layout.
+- `PATCH /telas/{id}` [telas:write]: Atualiza uma tela (só os campos enviados). `frame_layout_id` define a moldura: um layout da rede com `aplicavel_em: "moldura"` em `GET /layouts`; `null` tira. A moldura não precisa de item de conteúdo. `rotation` gira a tela inteira (90 ou 270 = em pé, vertical); o player pode…
 - `DELETE /telas/{id}` [telas:delete] **risco**: Exclui uma tela sem contratos de anunciante.
 - `GET /telas/{id}/status` [telas:read]: Estado ao vivo da tela, com o último screenshot.
-- `GET /telas/{id}/exibicoes` [telas:read]: Exibições recentes da tela. Janela de até 31 dias, das mais recentes, só dentro da retenção do log bruto (dias recentes). Histórico mais antigo: /relatorios.
+- `GET /telas/{id}/exibicoes` [telas:read]: Exibições recentes da tela. Janela de até 31 dias, das mais recentes, só dentro da retenção do log bruto (dias recentes). Mês inteiro ou histórico mais antigo: GET /relatorios/exibicoes.
 - `PUT /telas/{id}/slots` [telas:write]: Define a sequência de anunciantes nos slots da tela.
 - `GET /telas/{id}/brilho` [telas:read]: Agenda de brilho da tela.
 - `PUT /telas/{id}/brilho` [telas:write]: Substitui a agenda de brilho da tela.
@@ -113,6 +113,10 @@ Legenda: `[escopo]`; **risco** = ação destrutiva ou privilegiada, a mesma marc
 
 - `GET /catalogos` [catalogos:read]: Lista os catálogos de ofertas. Chave do anunciante: só os catálogos dele.
 - `GET /catalogos/{id}` [catalogos:read]: Detalha um catálogo com campos extras, setores e lojas.
+- `POST /catalogos` [catalogos:write] **cargo 30+**: Cria um catálogo de ofertas, da rede ou de um anunciante. Exige o termo do catálogo aceito por uma pessoa ao criar a chave ou ao conectar o assistente. Sem ele, 403 `catalog_terms_required`: tentar de novo não adianta, a mensagem diz o que a pessoa precisa fazer. O ramo traz os campos extras e…
+- `DELETE /catalogos/{id}` [catalogos:delete] **risco** **cargo 30+**: Exclui um catálogo com os produtos, as ofertas e o histórico. Não tem volta. 409 `catalog_in_use` enquanto um layout usar o catálogo: troque a fonte ou exclua os layouts antes (ids em `details`). Só credencial da rede.
+- `PUT /catalogos/{id}/campos/{chave}` [catalogos:write] **cargo 30+**: Inclui ou altera um campo extra do catálogo, sem mexer nos outros. Campo novo entra no fim da lista e pede `tipo`. Em campo que já existe mudam o rótulo e as opções; tipo e escopo não mudam (422): remova e crie outro, com outra chave. Até 20 campos. O valor de cada produto entra em `extra`, na…
+- `DELETE /catalogos/{id}/campos/{chave}` [catalogos:write] **risco** **cargo 30+**: Remove um campo extra do catálogo. O layout que usa o campo deixa de mostrar o valor na hora, e a importação que ainda mandar a chave é recusada. Os produtos guardam o valor sem mostrar, então a chave não serve para um campo novo enquanto houver valor nela. Só credencial…
 - `GET /catalogos/{id}/produtos` [catalogos:read]: Lista os produtos de um catálogo.
 - `GET /catalogos/{id}/ofertas` [catalogos:read]: Lista as ofertas vigentes com os textos prontos. Inclui as que começam nas próximas 24 h. Oferta sem produto ou sem o aviso obrigatório fica de fora, como na tela. O `id` é o que `PATCH /catalogos/{id}/ofertas/{oferta}` e `.../encerrar` recebem.
 - `GET /catalogos/{id}/atualizacoes` [catalogos:read]: Histórico de atualizações de um catálogo, mais recentes primeiro.
@@ -146,6 +150,7 @@ Legenda: `[escopo]`; **risco** = ação destrutiva ou privilegiada, a mesma marc
 - `POST /relatorios` [relatorios:write]: Pede um relatório em PDF. Anunciante e período de até 31 dias. Responde 202 com o relatório `queued`; consulte GET /relatorios/{id} até `completed` ou `failed`.
 - `GET /relatorios/{id}` [relatorios:read]: Detalha um relatório. Traz `status` (queued, processing, completed, failed). Falhou: peça outro.
 - `GET /relatorios/{id}/download` [relatorios:read]: Link temporário do PDF do relatório. Válido por 5 min; vencido, peça outro aqui. 409 `report_not_ready` enquanto aguarda geração; 409 `report_failed` se a geração falhou (`failed`).
+- `GET /relatorios/exibicoes` [relatorios:read]: Exibições de um mês por tela, anunciante ou dia. Os números do relatório "Exibições por tela" do painel, do mês atual até 12 meses atrás. Comece por `agrupar=tela` (inclui a tela que não exibiu nada, com zero) ou `agrupar=anunciante`; `agrupar=dia` detalha uma tela ou um anunciante.…
 - `GET /relatorios/agendamentos` [agendamentos:read]: Lista os agendamentos do relatório mensal dos anunciantes. Só anunciantes com agendamento salvo, em ordem de cliente_id.
 - `GET /relatorios/agendamentos/{id}` [agendamentos:read]: Agendamento do relatório mensal de um anunciante. `{id}` é o cliente_id do anunciante. 404 quando não há agendamento salvo.
 - `PUT /relatorios/agendamentos/{id}` [agendamentos:write] **risco** **cargo 30+**: Cria ou substitui o agendamento do relatório mensal de um anunciante. `{id}` é o cliente_id. Mesmas regras do painel: cargo 30 ou mais; ligar exige ao menos um e-mail e respeita a cota de automações da organização (422); desligar sempre é aceito. O relatório sai todo mês por e-mail para recipient_emails.

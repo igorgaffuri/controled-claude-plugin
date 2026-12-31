@@ -1,4 +1,4 @@
-# Conteúdo: anunciantes, contratos, campanhas, institucional, mídias e vídeo
+# Conteúdo: anunciantes, contratos, campanhas, institucional, mídias, ofertas e vídeo
 
 ## Como o conteúdo chega à tela
 
@@ -106,6 +106,32 @@ Um layout publicado ou um widget (hora, clima, bolsa, notícias) entra na faixa 
   `target_seconds` igual ao slot. Cria uma cópia acelerada (o original fica), que nasce
   `processing`; depois troque a mídia na campanha pela cópia.
 - `DELETE /midias/{id}` exclui.
+
+## Catálogo de ofertas
+
+O catálogo guarda produtos, preços, ofertas e lojas. Um layout com fonte de catálogo mostra as
+ofertas vigentes na tela e as tira sozinho quando vencem.
+
+1. `GET /catalogos`: veja antes se já existe um para a rede ou para o anunciante.
+2. `POST /catalogos` com `nome`, `ramo` e `cliente_id` (`null` = da rede). O ramo traz os campos
+   extras e as casas decimais; mande `campos` só para trocar os do ramo (`[]` = nenhum).
+   403 `catalog_terms_required`: uma pessoa precisa aceitar o termo do catálogo ao conectar o
+   assistente. Passe a mensagem ao usuário; tentar de novo não resolve.
+3. `POST /catalogos/{id}/produtos/importar` com `itens`. Mande antes com `?simular=1` e mostre o
+   resumo. Produto que não vier continua no catálogo; `ativo: false` desativa.
+4. Ofertas: `POST /catalogos/{id}/ofertas/importar` **troca a lista vigente inteira**, e a oferta
+   que não vier deixa de valer. Para uma só, `POST /catalogos/{id}/ofertas`; para mudar ou
+   encerrar, `PATCH /catalogos/{id}/ofertas/{oferta}` e `.../encerrar`.
+5. Preço por loja: `PUT /catalogos/{id}/lojas/{codigo}` cadastra a loja e
+   `PUT /telas/{id}/catalogos/{catalogo}` liga a tela a ela.
+6. Na tela: layout com `catalog` (`references/layouts.md`), depois publicação e item de conteúdo.
+
+- Campo extra: `PUT /catalogos/{id}/campos/{chave}` inclui ou altera um, sem mexer nos outros. Tipo
+  e escopo não mudam depois. O valor de cada produto vai em `extra`, na importação. Remover o campo
+  (`DELETE`) tira o valor do layout na hora.
+- `DELETE /catalogos/{id}` (risco) apaga produtos, ofertas e histórico, sem volta: confirme pelo
+  nome do catálogo. 409 `catalog_in_use` lista os layouts que o usam.
+- Preço, condição e aviso legal são de quem anuncia: use os que a pessoa deu, nunca invente.
 
 ## Criador de vídeo (arte e vídeo a partir de modelo)
 

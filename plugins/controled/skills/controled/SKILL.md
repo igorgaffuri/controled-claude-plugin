@@ -47,7 +47,8 @@ Regras da chamada:
 |---|---|
 | Como está a rede, quais telas caíram | `get_network_summary`, `list_screens`, `list_diagnostics` |
 | Uma tela parou, está preta, não atualiza | `get_screen_status` (último sinal e screenshot), `list_diagnostics` da tela, depois comando ao player (`references/operacao.md`) |
-| Quantas vezes passou, prova de exibição | `GET /telas/{id}/exibicoes` (até 31 dias recentes) ou relatório PDF `POST /relatorios` |
+| Quantas vezes passou num mês, por tela ou anunciante | `GET /relatorios/exibicoes`, do mês atual até 12 meses atrás (`references/operacao.md`) |
+| Prova de exibição, registro de um dia recente | `GET /telas/{id}/exibicoes` (últimos dias) ou relatório PDF `POST /relatorios` |
 | Tirar, pausar ou trocar anúncio | `GET /contratos` (por `cliente_id` ou `tela_ref`), campanhas do anunciante, então pausar, editar a campanha ou desvincular o contrato (`references/conteudo.md`) |
 | Novo anunciante ou contrato | `POST /clientes`, `POST /contratos` |
 | Campanha | No Controled, campanha é a programação de mídias de um anunciante por faixas de datas, dias, horários e telas (`references/conteudo.md`) |
@@ -56,7 +57,8 @@ Regras da chamada:
 | Arte, vídeo ou peça para as telas | Criador de vídeo; para telas sem anunciante, a peça vai para a programação institucional (`references/conteudo.md`) |
 | Vídeo cortando no fim | O vídeo é maior que o slot: `POST /midias/{id}/ajuste-slot` |
 | Subir uma mídia | Três passos, o envio do arquivo é fora do conector (`references/conteudo.md`) |
-| Brilho, horário de ligar e desligar, cadastro da tela | `references/operacao.md` |
+| Brilho, horário de ligar e desligar, rotação, cadastro da tela | `references/operacao.md` |
+| Catálogo de ofertas: produtos, preços, lojas, campos extras | `references/conteudo.md` |
 | Relatório mensal automático por e-mail | `PUT /relatorios/agendamentos/{id}`, com o uuid do anunciante em `params.id` |
 | Audiência, contagem da câmera, fator de ocupação | `references/operacao.md` |
 | Equipe, convite, acesso do anunciante ao painel | `references/operacao.md` |
@@ -91,6 +93,9 @@ Leitura não altera nada; escrita muda o que passa nas telas de clientes pagante
 
 - `insufficient_scope`: a conexão não tem a permissão. O usuário reconecta o conector e marca o
   escopo pedido. Não tente outra ação para contornar.
+- 403 `catalog_terms_required`: criar catálogo de ofertas pede um termo que só uma pessoa aceita,
+  ao conectar o assistente ou ao criar a chave. Passe ao usuário o que a mensagem diz e não tente
+  de novo: a recusa só muda depois que ele aceitar. O catálogo também pode ser criado no painel.
 - 403 `insufficient_role`: o cargo do usuário no Controled não permite. Pelo conector, parte das
   ações pede cargo mínimo, marcado `cargo N+` em `references/catalogo.md`. Exemplos: abrir e
   resolver diagnóstico, enviar contagem, registrar fator de ocupação e validar a contagem pedem 50
@@ -103,7 +108,7 @@ Leitura não altera nada; escrita muda o que passa nas telas de clientes pagante
   pode fazê-la. `GET /eu` mostra o cargo de quem conectou; confira antes de propor essas ações.
 - 400 ou 422 com `details`: campo inválido; corrija pelo detalhe e tente de novo.
 - 402 `insufficient_credits`: sem saldo de vídeo.
-- 409: conflito de estado (layout em uso, relatório ainda gerando, projeto alterado). Leia o
+- 409: conflito de estado (layout ou catálogo em uso, relatório ainda gerando, projeto alterado). Leia o
   estado atual antes de repetir.
 - 503 `SERVICE_UNAVAILABLE`: instabilidade passageira. Leitura: tente de novo em alguns
   segundos. POST: repita com a mesma `idempotency_key`; se a resposta voltar repetida
@@ -114,9 +119,9 @@ Leitura não altera nada; escrita muda o que passa nas telas de clientes pagante
 
 - Faturamento, cobrança, preço, proposta comercial, visita técnica: ficam fora do Controled.
 - Ficam só no painel (controled.com.br): horário forçado de uma faixa, chaves de API e assinatura,
-  serial de ativação da tela, elementos e pastas do Estúdio e criar um catálogo de ofertas.
+  serial de ativação da tela, elementos e pastas do Estúdio.
 - Mandar os bytes de um arquivo pelo chat: o upload termina com um HTTP PUT fora do conector.
-- Somar exibições por anunciante e dia além de 31 dias: use o relatório em PDF.
+- Exibições de mais de 12 meses atrás.
 
 Diga isso ao usuário em vez de improvisar uma saída que não chega às telas.
 
@@ -127,6 +132,6 @@ Leia só a que o pedido precisa:
 - `references/layouts.md`: modelo do layout (elementos, notícias, clima, relógio), regras de
   validação, um exemplo pronto e como pôr o layout na tela.
 - `references/conteudo.md`: anunciantes, contratos e slots, campanhas, programação institucional,
-  itens de layout e widget, mídias e upload, criador de vídeo.
+  itens de layout e widget, mídias e upload, catálogo de ofertas, criador de vídeo.
 - `references/operacao.md`: estado das telas, comandos ao player, brilho e horário, diagnósticos,
   exibições e relatórios, audiência, equipe.
